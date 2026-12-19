@@ -1,0 +1,22 @@
+:root {
+    --bg-canvas: #F5F7FB;
+    --surface: #FFFFFF;
+    --primary: #3B5BDB;
+    --shadow-soft: 0 10px 30px rgba(34, 48, 73, 0.04);
+}
+
+body {
+    background-color: var(--bg-canvas);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
