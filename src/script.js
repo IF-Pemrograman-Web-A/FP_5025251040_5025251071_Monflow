@@ -35,10 +35,57 @@ const buildSummary = (transactions, wallets) => {
     };
 };
 
+//fungsi IndexedDB
+const DB_NAME = 'monflow_db';
+const STORE_NAME = 'pending_transactions';
+
+function openOfflineDB() {
+    return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+                db.createObjectStore(STORE_NAME, { keyPath: 'tempId', autoIncrement: true });
+            }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+async function saveOfflineTransaction(payload) {
+    const db = await openOfflineDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).add(payload);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+async function getOfflineTransactions() {
+    const db = await openOfflineDB();
+    return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+    });
+}
+
+async function clearOfflineTransaction(tempId) {
+    const db = await openOfflineDB();
+    return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(tempId);
+        tx.oncomplete = () => resolve();
+    });
+}
 
 function App() {
     const [isRegister, setIsRegister] = useState(false);
     const [toast, setToast] = useState(null);
+    const [isOnline, setIsOnline] = useState(navigator.onLine);
+    const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
     const [user, setUser] = useState(null);
     const [activeTab, setActiveTab] = useState('dashboard');
 
@@ -108,13 +155,57 @@ function App() {
     const closeWallet = () => setWalletModal({ open: false, data: null });
     const closeCat = () => setCatModal({ open: false, data: null });
 
-    const handleSaveTrx = (e) => {
+    // Menyimpan transaksi ke state (di Langkah 9 diganti fetch ke api.php)
+    const commitTrx = (trx, old) => {
+        setWallets(prev => applyTrx(old ? applyTrx(prev, old, -1) : prev, trx, +1));
+        setRawTransactions(prev => old ? prev.map(t => t.id === old.id ? trx : t) : [trx, ...prev]);
+    };
+
+    const updatePendingCount = async () => {
+        const list = await getOfflineTransactions();
+        setPendingOfflineCount(list.length);
+    };
+
+    const syncOfflineData = async () => {
+        const list = await getOfflineTransactions();
+        if (list.length === 0) return;
+        for (const item of list) {
+            commitTrx({
+                id: Date.now() + item.tempId,
+                type: item.type,
+                transaction_date: item.transaction_date,
+                wallet_id: Number(item.wallet_id),
+                category_id: Number(item.category_id),
+                amount: Number(item.amount),
+                description: item.description,
+                receipt_image: null,
+            }, null);
+            await clearOfflineTransaction(item.tempId);
+        }
+        await updatePendingCount();
+        showToast(`${list.length} transaksi offline berhasil disinkronkan!`);
+    };
+
+    const handleSaveTrx = async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const file = fd.get('receipt_image');
         if (file && file.size > 2 * 1024 * 1024) { showToast('Ukuran foto maksimal 2MB.', 'error'); return; }
-
         const old = trxModal.data;
+
+        // Offline + transaksi baru: simpan di IndexedDB dulu
+        if (!navigator.onLine && !old) {
+            await saveOfflineTransaction({
+                type: fd.get('type'), transaction_date: fd.get('transaction_date'),
+                wallet_id: fd.get('wallet_id'), category_id: fd.get('category_id'),
+                amount: fd.get('amount'), description: fd.get('description')
+            });
+            await updatePendingCount();
+            closeTrx();
+            showToast('Offline: Transaksi disimpan di IndexedDB.', 'warning');
+            return;
+        }
+
         const trx = {
             id: old ? old.id : Date.now(),
             type: fd.get('type'),
@@ -125,8 +216,7 @@ function App() {
             description: fd.get('description'),
             receipt_image: file && file.size > 0 ? URL.createObjectURL(file) : (old ? old.receipt_image : null),
         };
-        setWallets(prev => applyTrx(old ? applyTrx(prev, old, -1) : prev, trx, +1));
-        setRawTransactions(prev => old ? prev.map(t => t.id === old.id ? trx : t) : [trx, ...prev]);
+        commitTrx(trx, old);
         closeTrx();
         showToast(old ? 'Transaksi diperbarui!' : 'Transaksi dicatat!');
     };
@@ -225,6 +315,22 @@ function App() {
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
+    //useeffect untuk service worker
+    useEffect(() => {
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+        updatePendingCount();
+
+        const handleOnline = async () => { setIsOnline(true); await syncOfflineData(); };
+        const handleOffline = () => { setIsOnline(false); showToast('Anda offline. Transaksi baru disimpan di perangkat.', 'warning'); };
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        return () => {
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+        };
+    }, []);
     //halaman login 
     if (!user) {   
         return (
@@ -288,6 +394,14 @@ function App() {
             )}            
             <SidebarNav activeTab={activeTab} setActiveTab={setActiveTab} onLogout={handleLogout} />
             <main className="flex-1 p-5 md:pt-4 md:px-8 md:pb-8 max-w-7xl mx-auto w-full">
+            {(!isOnline || pendingOfflineCount > 0) && (
+                <div role="status" className="mb-4 bg-amber-100 border border-amber-300 text-amber-900 px-4 py-2.5 rounded-2xl text-xs font-semibold flex items-center justify-between">
+                    <span>{!isOnline ? 'Offline Mode aktif. Data disimpan di IndexedDB.' : `${pendingOfflineCount} transaksi offline siap disinkronkan.`}</span>
+                    {isOnline && pendingOfflineCount > 0 && (
+                        <button onClick={syncOfflineData} className="bg-amber-800 text-white px-3 py-1 rounded-lg">Sinkronkan</button>
+                    )}
+                </div>
+            )}                
                 <TopHeader user={user} />
                 {activeTab === 'dashboard' && (
                     <DashboardContent user={user} wallets={wallets} transactions={transactions} summary={summary}
