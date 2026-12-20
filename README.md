@@ -94,7 +94,7 @@ monflow/
 
 1. **Salin repositori**
    ```bash
-   git clone <url-repositori>
+   git clone https://github.com/IF-Pemrograman-Web-A/FP_5025251040_5025251071_Monflow.git
    cd monflow
    ```
 
