@@ -6,7 +6,7 @@ Aplikasi ini juga berupa **PWA** (Progressive Web App): dapat dipasang seperti a
 
 > Proyek Final Project Pemrograman Web — **Kelompok 17**
 
-🔗 **Demo:** https://monflow.infy.click
+🔗 **Website:** 
 
 ---
 
@@ -423,7 +423,7 @@ Contoh respons:
 ### Anggota 2 (akun GitHub: ...)
 - Prompt:
 - Bagian yang dipakai: 
-- [Link Conversation](https://claude.ai/share/9a1a2b5f-8eba-466e-8d31-258c1e938a74)
+- Link Conversation
 ---
 
 2026 Kelompok 17 — Monflow • Financial Tracker
