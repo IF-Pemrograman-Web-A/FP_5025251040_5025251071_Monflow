@@ -137,16 +137,61 @@ function App() {
         setTimeout(() => setToast(null), 3500);
     };
 
-    // Sementara: belum ada backend, jadi hanya menampilkan notifikasi.
-    const handleAuthSubmit = (e) => {
-        e.preventDefault();
-        const payload = Object.fromEntries(new FormData(e.target).entries());
-        const name = payload.name || payload.email.split('@')[0]; // user palsu sementara
-        setUser({ name });
-        showToast(isRegister ? 'Yay, akun berhasil dibuat!' : `Selamat datang, ${name}!`);
+   // Panggil api.php (cookie session ikut terkirim otomatis)
+    const api = async (query, body) => {
+        const res = await fetch(`api.php?${query}`, body
+            ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+            : undefined);
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || 'Terjadi kesalahan.');
+        return json;
     };
 
-    const handleLogout = () => setUser(null);
+    // Ambil data milik user dari database 
+    const loadData = async () => {
+        const [w, c, t] = await Promise.all([
+            api('resource=wallets'), api('resource=categories'), api('resource=transactions'),
+        ]);
+        setWallets(w.data.map(x => ({ ...x, id: Number(x.id), balance: Number(x.balance) })));
+        setCategories(c.data.map(x => ({ ...x, id: Number(x.id) })));
+        setRawTransactions(t.data.map(x => ({
+            ...x, id: Number(x.id), wallet_id: Number(x.wallet_id),
+            category_id: Number(x.category_id), amount: Number(x.amount),
+        })));
+    };
+
+    const handleAuthSubmit = async (e) => {
+        e.preventDefault();
+        const payload = Object.fromEntries(new FormData(e.target).entries());
+        try {
+            const res = await api(`resource=auth&action=${isRegister ? 'register' : 'login'}`, payload);
+            await loadData();
+            setUser(res.user);
+            showToast(isRegister ? 'Yay, akun berhasil dibuat!' : `Selamat datang, ${res.user.name}!`);
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
+    };
+
+    const handleLogout = async () => {
+        try {
+            await api('resource=auth&action=logout');
+            setUser(null);
+        } catch (err) {
+            showToast('Gagal keluar akun.', 'error');
+        }
+    };
+
+    // Tetap login setelah halaman di-refresh
+    useEffect(() => {
+        api('resource=auth&action=me')
+            .then(async (res) => {
+                if (!res.authenticated) return;
+                await loadData();
+                setUser(res.user);
+            })
+            .catch(() => {});
+    }, []);
     
     //fungsi simpan dan hapus 
     const closeTrx = () => setTrxModal({ open: false, data: null });
