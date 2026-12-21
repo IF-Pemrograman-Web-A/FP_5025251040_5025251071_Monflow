@@ -162,8 +162,6 @@ Buka `http://localhost:8000/api.php?resource=auth&action=me`. Hasil yang benar:
 
 Database bernama `monflowdb` dan terdiri atas 4 tabel. Setiap data milik satu pengguna (`user_id`), dan seluruh relasi memakai `ON DELETE CASCADE`: bila pengguna, dompet, atau kategori dihapus, data yang bergantung padanya ikut terhapus.
 
-![ERD Monflow](docs/03_erd.png)
-
 ```mermaid
 erDiagram
     USERS ||--o{ WALLETS : "memiliki"
