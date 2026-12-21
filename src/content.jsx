@@ -11,15 +11,36 @@ function StatCard({ label, value, bg, color }) {
 
 
 // Isi Halaman Dashboard
-function DashboardContent({ user, wallets, transactions, summary, setActiveTab, formatRupiah, catChartRef, monthChartRef, onOpenTrxModal, onPreviewReceipt, onDeleteTrx }) {
+function DashboardContent({ user, wallets, transactions, summary, setActiveTab, formatRupiah, catChartRef, monthChartRef, onOpenTrxModal, onPreviewReceipt, onDeleteTrx, 
+    filterWallet, setFilterWallet, filterStart, setFilterStart, filterEnd, setFilterEnd, onResetFilter }) {
     return (
         <>
-            {/* 1. Judul + tombol catat */}
+            {/* 1. Judul + filter + tombol catat */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <h1 className="text-2xl font-bold text-slate-900">Dashboard</h1>
-                <button onClick={() => onOpenTrxModal(null)} className="bg-royal hover:bg-royalHover text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-md transition">
-                    + Catat Baru
-                </button>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <label htmlFor="f-wallet" className="sr-only">Filter Dompet</label>
+                    <select id="f-wallet" value={filterWallet} onChange={(e) => setFilterWallet(e.target.value)}
+                        className="bg-white border border-slate-100 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-soft">
+                        <option value="">Semua Dompet</option>
+                        {wallets.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+                    </select>
+
+                    <div className="flex items-center gap-2 bg-white border border-slate-100 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-soft">
+                        <label htmlFor="f-start" className="text-slate-400">Dari:</label>
+                        <input id="f-start" type="date" value={filterStart} max={filterEnd || undefined}
+                            onChange={(e) => setFilterStart(e.target.value)} className="bg-transparent text-slate-800 focus:outline-none" />
+                        <span className="text-slate-300">|</span>
+                        <label htmlFor="f-end" className="text-slate-400">Sampai:</label>
+                        <input id="f-end" type="date" value={filterEnd} min={filterStart || undefined}
+                            onChange={(e) => setFilterEnd(e.target.value)} className="bg-transparent text-slate-800 focus:outline-none" />
+                    </div>
+
+                    <button onClick={() => onOpenTrxModal(null)} className="bg-royal hover:bg-royalHover text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-md transition">
+                        + Catat Baru
+                    </button>
+                </div>
             </div>
 
             {/* 2. Kartu sambutan (kiri) + dompet saya (kanan) */}
@@ -27,14 +48,6 @@ function DashboardContent({ user, wallets, transactions, summary, setActiveTab, 
                 <div className="lg:col-span-2 bg-white rounded-3xl p-7 sm:p-8 shadow-soft flex flex-col justify-center">
                     <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Hi, {user.name.split(' ')[0]}!</h2>
                     <p className="text-sm text-slate-500 mb-6">Haiii... Mau catat pemasukan atau pengeluaran apa hari ini?</p>
-                    <div className="flex flex-wrap gap-5 text-xs font-semibold text-slate-700">
-                        <button onClick={() => setActiveTab('wallets')} className="flex items-center gap-2 hover:text-royal transition">
-                            <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Kelola Dompet
-                        </button>
-                        <button onClick={() => setActiveTab('categories')} className="flex items-center gap-2 hover:text-royal transition">
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Atur Kategori
-                        </button>
-                    </div>
                 </div>
 
                 <div className="flex flex-col gap-3">
@@ -43,8 +56,9 @@ function DashboardContent({ user, wallets, transactions, summary, setActiveTab, 
                         <button onClick={() => setActiveTab('wallets')} className="text-xs font-semibold text-royal hover:underline">Lihat semua</button>
                     </div>
                     {wallets.slice(0, 3).map(w => (
-                        <div key={w.id} className="bg-white rounded-2xl p-3.5 shadow-soft flex items-center justify-between border border-transparent">
-                            <div className="flex items-center gap-3">
+                        <div key={w.id}
+                            onClick={() => setFilterWallet(prev => Number(prev) === Number(w.id) ? '' : String(w.id))}
+                            className={`bg-white rounded-2xl p-3.5 shadow-soft flex items-center justify-between cursor-pointer border transition ${Number(filterWallet) === Number(w.id) ? 'border-royal ring-2 ring-indigo-100' : 'border-transparent hover:border-slate-200'}`}>                            <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-indigo-50 text-royal font-bold flex items-center justify-center text-sm">
                                     {w.name.charAt(0).toUpperCase()}
                                 </div>

@@ -121,8 +121,22 @@ function App() {
     }).sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id),
     [rawTransactions, categories, wallets]);
 
-    const summary = useMemo(() => buildSummary(transactions, wallets), [transactions, wallets]);
-    
+        // Transaksi yang sudah disaring sesuai filter aktif
+    const filteredTransactions = useMemo(() => transactions.filter(t => {
+        if (filterWallet && Number(t.wallet_id) !== Number(filterWallet)) return false;
+        if (filterStart && t.transaction_date < filterStart) return false;
+        if (filterEnd && t.transaction_date > filterEnd) return false;
+        return true;
+    }), [transactions, filterWallet, filterStart, filterEnd]);
+
+    // Saldo ikut menyesuaikan: bila satu dompet dipilih, hanya saldo dompet itu yang dihitung
+    const summary = useMemo(() => {
+        const walletsForBalance = filterWallet ? wallets.filter(w => Number(w.id) === Number(filterWallet)) : wallets;
+        return buildSummary(filteredTransactions, walletsForBalance);
+    }, [filteredTransactions, wallets, filterWallet]);
+
+    const resetFilter = () => { setFilterWallet(''); setFilterStart(''); setFilterEnd(''); };
+
     const catChartRef = useRef(null);
     const monthChartRef = useRef(null);
     const catChartInstance = useRef(null);
@@ -133,6 +147,10 @@ function App() {
     const [catModal, setCatModal] = useState({ open: false, data: null });
     const [receiptPreview, setReceiptPreview] = useState(null);
     const [confirmDialog, setConfirmDialog] = useState(null);
+
+    const [filterWallet, setFilterWallet] = useState('');
+    const [filterStart, setFilterStart] = useState('');
+    const [filterEnd, setFilterEnd] = useState('');
 
     const showToast = (msg, type = 'success') => {
         setToast({ msg , type });
@@ -247,6 +265,7 @@ function App() {
             setWallets(prev => prev.filter(x => x.id !== w.id));
             setRawTransactions(prev => prev.filter(t => t.wallet_id !== w.id));
             showToast('Dompet dihapus.');
+            setFilterWallet(prev => Number(prev) === Number(w.id) ? '' : prev);
         }
     });
 
@@ -404,12 +423,16 @@ function App() {
             )}                
                 <TopHeader user={user} />
                 {activeTab === 'dashboard' && (
-                    <DashboardContent user={user} wallets={wallets} transactions={transactions} summary={summary}
+                    <DashboardContent user={user} wallets={wallets} transactions={filteredTransactions} summary={summary}
                         setActiveTab={setActiveTab} formatRupiah={formatRupiah}
                         catChartRef={catChartRef} monthChartRef={monthChartRef}
+                        filterWallet={filterWallet} setFilterWallet={setFilterWallet}
+                        filterStart={filterStart} setFilterStart={setFilterStart}
+                        filterEnd={filterEnd} setFilterEnd={setFilterEnd}
+                        onResetFilter={resetFilter}
                         onOpenTrxModal={(data) => setTrxModal({ open: true, data })}
                         onPreviewReceipt={(img) => setReceiptPreview(img)}
-                        onDeleteTrx={handleDeleteTrx} />
+                        onDeleteTrx={handleDeleteTrx} />                
                 )}
                 {activeTab === 'wallets' && (
                     <WalletsContent wallets={wallets} formatRupiah={formatRupiah}
