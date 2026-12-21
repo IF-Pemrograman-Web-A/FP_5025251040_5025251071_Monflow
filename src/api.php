@@ -190,6 +190,9 @@ if ($resource === 'categories') {
 
         case 'DELETE':
             if ($id === null) sendJson(["status" => "error", "message" => "Bad Request: 'id' is required"], 400);
+            $cek = $pdo->prepare("SELECT COUNT(*) FROM transactions WHERE category_id = ? AND user_id = ?");
+			$cek->execute([$id, $userId]);
+			if ($cek->fetchColumn() > 0) sendJson(["status" => "error", "message" => "Kategori masih dipakai transaksi"], 409);
             $stmt = $pdo->prepare("DELETE FROM categories WHERE id = ? AND user_id = ?");
             $stmt->execute([$id, $userId]);
             sendJson(["status" => "success", "message" => "Category deleted"]);
