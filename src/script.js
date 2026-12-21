@@ -87,6 +87,7 @@ function App() {
     const [isOnline, setIsOnline] = useState(navigator.onLine);
     const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
     const [user, setUser] = useState(null);
+    const [loadingAuth, setLoadingAuth] = useState(true);
     const [activeTab, setActiveTab] = useState('dashboard');
 
     const [wallets, setWallets] = useState([]);
@@ -140,7 +141,10 @@ function App() {
    // Panggil api.php (cookie session ikut terkirim otomatis)
     const api = async (query, body, method) => {
         const opts = {};
-        if (body) {
+        if (body instanceof FormData) {
+            opts.method = method || 'POST';
+            opts.body = body;                       // browser mengatur Content-Type sendiri
+        } else if (body) {
             opts.method = method || 'POST';
             opts.headers = { 'Content-Type': 'application/json' };
             opts.body = JSON.stringify(body);
@@ -196,19 +200,14 @@ function App() {
                 await loadData();
                 setUser(res.user);
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => setLoadingAuth(false));
     }, []);
     
     //fungsi simpan dan hapus 
     const closeTrx = () => setTrxModal({ open: false, data: null });
     const closeWallet = () => setWalletModal({ open: false, data: null });
     const closeCat = () => setCatModal({ open: false, data: null });
-
-    // Menyimpan transaksi ke state (di Langkah 9 diganti fetch ke api.php)
-    const commitTrx = (trx, old) => {
-        setWallets(prev => applyTrx(old ? applyTrx(prev, old, -1) : prev, trx, +1));
-        setRawTransactions(prev => old ? prev.map(t => t.id === old.id ? trx : t) : [trx, ...prev]);
-    };
 
     const updatePendingCount = async () => {
         const list = await getOfflineTransactions();
@@ -218,21 +217,27 @@ function App() {
     const syncOfflineData = async () => {
         const list = await getOfflineTransactions();
         if (list.length === 0) return;
+        let sent = 0;
         for (const item of list) {
-            commitTrx({
-                id: Date.now() + item.tempId,
-                type: item.type,
-                transaction_date: item.transaction_date,
-                wallet_id: Number(item.wallet_id),
-                category_id: Number(item.category_id),
-                amount: Number(item.amount),
-                description: item.description,
-                receipt_image: null,
-            }, null);
-            await clearOfflineTransaction(item.tempId);
+            const fd = new FormData();
+            fd.append('type', item.type);
+            fd.append('transaction_date', item.transaction_date);
+            fd.append('wallet_id', item.wallet_id);
+            fd.append('category_id', item.category_id);
+            fd.append('amount', item.amount);
+            fd.append('description', item.description || '');
+            try {
+                await api('resource=transactions', fd);
+                await clearOfflineTransaction(item.tempId);   // hapus dari IndexedDB hanya jika server menerima
+                sent++;
+            } catch (err) {
+                showToast(`Sinkronisasi gagal: ${err.message}`, 'error');
+                break;                                        // sisanya tetap aman di IndexedDB
+            }
         }
+        if (sent > 0) await loadData();
         await updatePendingCount();
-        showToast(`${list.length} transaksi offline berhasil disinkronkan!`);
+        if (sent > 0) showToast(`${sent} transaksi offline berhasil disinkronkan!`);
     };
 
     const handleSaveTrx = async (e) => {
@@ -255,28 +260,27 @@ function App() {
             return;
         }
 
-        const trx = {
-            id: old ? old.id : Date.now(),
-            type: fd.get('type'),
-            transaction_date: fd.get('transaction_date'),
-            wallet_id: Number(fd.get('wallet_id')),
-            category_id: Number(fd.get('category_id')),
-            amount: Number(fd.get('amount')),
-            description: fd.get('description'),
-            receipt_image: file && file.size > 0 ? URL.createObjectURL(file) : (old ? old.receipt_image : null),
-        };
-        commitTrx(trx, old);
-        closeTrx();
-        showToast(old ? 'Transaksi diperbarui!' : 'Transaksi dicatat!');
+        try {
+            if (old) fd.append('_method', 'PUT');       // PHP hanya membaca file lewat POST, jadi edit disamarkan
+            await api(`resource=transactions${old ? `&id=${old.id}` : ''}`, fd);
+            await loadData();
+            closeTrx();
+            showToast(old ? 'Transaksi diperbarui!' : 'Transaksi dicatat!');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     };
 
     const handleDeleteTrx = (id) => setConfirmDialog({
         title: 'Hapus Transaksi?', message: 'Saldo dompet akan otomatis dikembalikan.',
-        onConfirm: () => {
-            const t = rawTransactions.find(x => x.id === id);
-            setWallets(prev => applyTrx(prev, t, -1));
-            setRawTransactions(prev => prev.filter(x => x.id !== id));
-            showToast('Transaksi dihapus.');
+        onConfirm: async () => {
+            try {
+                await api(`resource=transactions&id=${id}`, null, 'DELETE');
+                await loadData();
+                showToast('Transaksi dihapus.');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         }
     });
 
@@ -310,22 +314,32 @@ function App() {
         }
     });
     
-    const handleSaveCategory = (e) => {
+    const handleSaveCategory = async (e) => {
         e.preventDefault();
         const p = Object.fromEntries(new FormData(e.target).entries());
         const data = { name: p.name, type: p.type, color: p.color };
         const old = catModal.data;
-        setCategories(prev => old ? prev.map(c => c.id === old.id ? { ...c, ...data } : c) : [...prev, { id: Date.now(), ...data }]);
-        closeCat();
-        showToast('Kategori tersimpan!');
+        try {
+            if (old) await api(`resource=categories&id=${old.id}`, data, 'PUT');
+            else await api('resource=categories', data);
+            await loadData();
+            closeCat();
+            showToast('Kategori tersimpan!');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     };
 
     const handleDeleteCategory = (c) => setConfirmDialog({
         title: 'Hapus Kategori?', message: 'Kategori ini akan dihapus permanen.',
-        onConfirm: () => {
-            setCategories(prev => prev.filter(x => x.id !== c.id));
-            setRawTransactions(prev => prev.filter(t => t.category_id !== c.id));
-            showToast('Kategori dihapus.');
+        onConfirm: async () => {
+            try {
+                await api(`resource=categories&id=${c.id}`, null, 'DELETE');
+                await loadData();
+                showToast('Kategori dihapus.');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         }
     });
 
@@ -391,6 +405,15 @@ function App() {
             window.removeEventListener('offline', handleOffline);
         };
     }, []);
+
+    if (loadingAuth) {
+        return (
+            <div className="min-h-screen flex items-center justify-center bg-canvas text-slate-600 font-medium text-sm">
+                Memuat aplikasi...
+            </div>
+        );
+    }
+    
     //halaman login 
     if (!user) {   
         return (
