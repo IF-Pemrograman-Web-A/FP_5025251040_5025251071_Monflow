@@ -44,6 +44,7 @@ Aplikasi ini juga berupa **PWA** (Progressive Web App): dapat dipasang seperti a
 | Penyimpanan offline | IndexedDB, Service Worker, Web App Manifest |
 | Backend | PHP (PDO) |
 | Database | MySQL / MariaDB |
+| Hosting | InfinityFree |
 
 ## Desain Database (ERD)
 
