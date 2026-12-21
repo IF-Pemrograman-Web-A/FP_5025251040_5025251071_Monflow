@@ -97,7 +97,7 @@ erDiagram
 Seluruh endpoint berada di satu berkas, `api.php`, dan dipilih lewat parameter `resource`:
 
 ```
-{BASE_URL}/api.php?resource=<nama>&action=<aksi>&id=<id>
+https://monflow.infy.click/api.php?resource=<nama>&action=<aksi>&id=<id>
 ```
 
 **Aturan umum**
@@ -224,10 +224,14 @@ Contoh respons:
 - Bagian yang dipakai: index.html, style.css, script.js, menu-bar.jsx, content.jsx, sw.js, modals.jsx, manifest.json
 - [Link Conversation](https://claude.ai/share/9a1a2b5f-8eba-466e-8d31-258c1e938a74)
 
-### Anggota 2 (akun GitHub: ...)
+### Anggota 2 (akun GitHub: nasywazhaf)
 - Prompt:
-- Bagian yang dipakai: 
-- Link Conversation
+  - buatkan kode untuk website financial tracker sesuai dengan ketentuan topik dan referensi design website, serta struktur kode seperti berikut (seperti tugas website todo list)
+  - berikan ide untuk nama website 
+- Bagian yang dipakai:
+  - index.php, script.js, menu-bar.jsx, content.jsx, style.css, manifest.json, sw.js (dipelajari kembali oleh `Anggota 1` sebagai Frontend)
+  - api.php, config.php, env_loader.php, data.sql, .env.example (dipelajari oleh `Anggota 2` sebagai Backend)
+  - ide nama website "Finflow" yang menjadi referensi untuk nama website ini 
 ---
 
 2026 Kelompok 17 — Monflow • Financial Tracker
