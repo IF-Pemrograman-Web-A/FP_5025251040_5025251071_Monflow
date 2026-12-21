@@ -89,29 +89,13 @@ function App() {
     const [user, setUser] = useState(null);
     const [activeTab, setActiveTab] = useState('dashboard');
 
-    const [wallets, setWallets] = useState([
-        { id: 1, name: 'BCA', type: 'bank', balance: 4500000 },
-        { id: 2, name: 'Dompet Tunai', type: 'tunai', balance: 750000 },
-        { id: 3, name: 'GoPay', type: 'e-wallet', balance: 320000 },
-    ]);
-    const [categories, setCategories] = useState([
-        { id: 1, name: 'Gaji', type: 'income', color: '#059669' },
-        { id: 2, name: 'Freelance', type: 'income', color: '#0EA5E9' },
-        { id: 3, name: 'Makanan', type: 'expense', color: '#F59E0B' },
-        { id: 4, name: 'Transportasi', type: 'expense', color: '#3B5BDB' },
-        { id: 5, name: 'Tagihan', type: 'expense', color: '#E11D48' },
-        { id: 6, name: 'Belanja', type: 'expense', color: '#8B5CF6' },
-        { id: 7, name: 'Sewa', type: 'expense', color: '#14B8A6' },
-    ]);
-    const [rawTransactions, setRawTransactions] = useState([
-        { id: 1, transaction_date: '2026-12-18', category_id: 3, wallet_id: 2, description: 'Makan siang', receipt_image: null, type: 'expense', amount: 85000 },
-        { id: 2, transaction_date: '2026-12-15', category_id: 1, wallet_id: 1, description: 'Gaji Desember', receipt_image: null, type: 'income', amount: 5000000 },
-        { id: 3, transaction_date: '2026-12-10', category_id: 4, wallet_id: 3, description: 'Ojek online', receipt_image: null, type: 'expense', amount: 120000 },
-        { id: 4, transaction_date: '2026-12-05', category_id: 5, wallet_id: 1, description: 'Listrik dan internet', receipt_image: null, type: 'expense', amount: 575000 },
-        { id: 5, transaction_date: '2026-11-28', category_id: 6, wallet_id: 1, description: 'Belanja bulanan', receipt_image: null, type: 'expense', amount: 650000 },
-        { id: 6, transaction_date: '2026-11-15', category_id: 2, wallet_id: 1, description: 'Proyek desain', receipt_image: null, type: 'income', amount: 3000000 },
-        { id: 7, transaction_date: '2026-11-01', category_id: 7, wallet_id: 1, description: 'Sewa kos', receipt_image: null, type: 'expense', amount: 1000000 },
-    ]);
+    const [wallets, setWallets] = useState([]);
+    const [categories, setCategories] = useState([]);
+    const [rawTransactions, setRawTransactions] = useState([]);
+
+    const [filterWallet, setFilterWallet] = useState('');
+    const [filterStart, setFilterStart] = useState('');
+    const [filterEnd, setFilterEnd] = useState('');
 
     // Menggabungkan nama dan warna kategori/dompet ke tiap transaksi (seperti JOIN di database)
     const transactions = useMemo(() => rawTransactions.map(t => {
@@ -147,10 +131,6 @@ function App() {
     const [catModal, setCatModal] = useState({ open: false, data: null });
     const [receiptPreview, setReceiptPreview] = useState(null);
     const [confirmDialog, setConfirmDialog] = useState(null);
-
-    const [filterWallet, setFilterWallet] = useState('');
-    const [filterStart, setFilterStart] = useState('');
-    const [filterEnd, setFilterEnd] = useState('');
 
     const showToast = (msg, type = 'success') => {
         setToast({ msg , type });
