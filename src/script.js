@@ -138,10 +138,16 @@ function App() {
     };
 
    // Panggil api.php (cookie session ikut terkirim otomatis)
-    const api = async (query, body) => {
-        const res = await fetch(`api.php?${query}`, body
-            ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-            : undefined);
+    const api = async (query, body, method) => {
+        const opts = {};
+        if (body) {
+            opts.method = method || 'POST';
+            opts.headers = { 'Content-Type': 'application/json' };
+            opts.body = JSON.stringify(body);
+        } else if (method) {
+            opts.method = method;
+        }
+        const res = await fetch(`api.php?${query}`, opts);
         const json = await res.json();
         if (!res.ok) throw new Error(json.message || 'Terjadi kesalahan.');
         return json;
@@ -274,26 +280,36 @@ function App() {
         }
     });
 
-    const handleSaveWallet = (e) => {
+    const handleSaveWallet = async (e) => {
         e.preventDefault();
         const p = Object.fromEntries(new FormData(e.target).entries());
         const data = { name: p.name, type: p.type, balance: Number(p.balance) };
         const old = walletModal.data;
-        setWallets(prev => old ? prev.map(w => w.id === old.id ? { ...w, ...data } : w) : [...prev, { id: Date.now(), ...data }]);
-        closeWallet();
-        showToast('Dompet tersimpan!');
+        try {
+            if (old) await api(`resource=wallets&id=${old.id}`, data, 'PUT');
+            else await api('resource=wallets', data);
+            await loadData();
+            closeWallet();
+            showToast('Dompet tersimpan!');
+        } catch (err) {
+            showToast(err.message, 'error');
+        }
     };
 
     const handleDeleteWallet = (w) => setConfirmDialog({
         title: 'Hapus Dompet?', message: 'Seluruh transaksi pada dompet ini akan terhapus.',
-        onConfirm: () => {
-            setWallets(prev => prev.filter(x => x.id !== w.id));
-            setRawTransactions(prev => prev.filter(t => t.wallet_id !== w.id));
-            showToast('Dompet dihapus.');
-            setFilterWallet(prev => Number(prev) === Number(w.id) ? '' : prev);
+        onConfirm: async () => {
+            try {
+                await api(`resource=wallets&id=${w.id}`, null, 'DELETE');
+                await loadData();
+                setFilterWallet(prev => Number(prev) === Number(w.id) ? '' : prev);
+                showToast('Dompet dihapus.');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         }
     });
-
+    
     const handleSaveCategory = (e) => {
         e.preventDefault();
         const p = Object.fromEntries(new FormData(e.target).entries());
