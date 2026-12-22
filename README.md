@@ -7,6 +7,7 @@ Aplikasi ini juga berupa **PWA** (Progressive Web App): dapat dipasang seperti a
 > Proyek Final Project Pemrograman Web — **Kelompok 17**
 
 🔗 **Website:** https://monflow.infy.click  
+🎥 **Video Demo:** [Demo Final Project](https://drive.google.com/drive/folders/1XXVEaO6YXqudZEQyK8YnpZ2Sio8FxjA6)
 
 ---
 
